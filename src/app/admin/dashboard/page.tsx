@@ -490,11 +490,64 @@ function SettingsTab() {
   );
 }
 
+function KitchenSwitch() {
+  const [isOpen, setIsOpen] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    api
+      .get<{ isOpen: boolean }>("/kitchen/status")
+      .then((s) => setIsOpen(s.isOpen))
+      .catch((err) => setError(friendlyError(err)));
+  }, []);
+
+  async function toggle() {
+    if (isOpen === null) return;
+    const next = !isOpen;
+    if (!next && !window.confirm("Close the kitchen? Customers won't be able to place new orders until you reopen it.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await api.patch<{ isOpen: boolean }>("/admin/kitchen", { isOpen: next });
+      setIsOpen(r.isOpen);
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={`mb-6 rounded-card border-2 p-4 ${isOpen === false ? "border-chili/40 bg-chili/5" : "border-ink/10 bg-white"}`}>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold uppercase text-stone">Kitchen</p>
+          <p className={`font-display text-xl font-bold ${isOpen === null ? "text-stone" : isOpen ? "text-sukuma" : "text-chili"}`}>
+            {isOpen === null ? "Loading…" : isOpen ? "Open — taking orders" : "Closed — orders blocked"}
+          </p>
+        </div>
+        <button
+          onClick={toggle}
+          disabled={busy || isOpen === null}
+          className={`rounded-card px-4 py-2 text-sm font-bold transition-colors disabled:opacity-60 ${
+            isOpen ? "bg-chili text-cream" : "bg-sukuma text-cream"
+          }`}
+        >
+          {busy ? "Saving…" : isOpen ? "Close kitchen" : "Open kitchen"}
+        </button>
+      </div>
+      {error && <p className="mt-2 text-sm text-chili">{error}</p>}
+    </div>
+  );
+}
+
 function AdminDashboardContent() {
   const [tab, setTab] = useState<Tab>("overview");
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
       <h1 className="font-display text-3xl font-extrabold text-ink mb-6">Admin dashboard</h1>
+      <KitchenSwitch />
       <div className="flex flex-wrap gap-2 mb-6">
         {(["overview", "orders", "vendors", "riders", "zones", "settings"] as Tab[]).map((t) => (
           <button key={t} onClick={() => setTab(t)} className={`px-4 py-2 rounded-full text-sm font-semibold capitalize ${tab === t ? "bg-ink text-cream" : "bg-white border-2 border-ink/10 text-ink"}`}>
